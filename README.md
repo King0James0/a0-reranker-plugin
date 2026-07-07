@@ -251,7 +251,7 @@ MIT — see [LICENSE](LICENSE).
   author  = {King0James0},
   title   = {Reranker for Agent Zero},
   year    = {2026},
-  url     = {https://github.com/King0James0/a0-reranker-plugin},
+  url     = {https://github.com/King0James0/a0-reranker},
   license = {MIT}
 }
 ```
