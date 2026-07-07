@@ -1,0 +1,40 @@
+# a0_reranker plugin defaults. Override per-scope in the plugin config UI (Settings -> Agent
+# -> Reranker) or per-project config. This plugin needs no credentials and installs nothing.
+
+# Master switch. When off, memory recall is unchanged (zero overhead).
+rerank_enabled: true
+
+# Apply the reranked order (true = LIVE: the agent sees reranked memories) vs SHADOW
+# (false = compute but do NOT change recall order, for a safe A/B before committing).
+rerank_apply: true
+
+# Which reranker server API to speak:
+#   auto         -- probe the endpoint and pick whichever ranks correctly (default).
+#   rerank       -- standard rerank API: the server does the scoring. POST query + documents,
+#                   read relevance scores. Works with Cohere / Jina / Infinity / TEI / vLLM /v1/rerank.
+#   qwen3_score  -- client-templated /score: for a raw scoring endpoint that does NOT apply the
+#                   model's own prompt, so the plugin renders it client-side (e.g. a vLLM-served
+#                   Qwen3-Reranker, which needs its yes/no judge template).
+rerank_api: "auto"
+
+# Your reranker endpoint base URL. REQUIRED -- leave blank and the plugin stays inert. The
+# plugin appends the API path (/v1/rerank, /rerank, or /score). Example: http://YOUR_HOST:8002
+rerank_endpoint: ""
+
+# The served model id at that endpoint (sent when the server needs it; leave as-is or set yours).
+rerank_model: "a0-reranker"
+
+# How many top similarity-search candidates to rerank (the pool). Larger = more chance to
+# rescue a relevant memory the vector search ranked low, at more per-recall latency.
+rerank_candidates: 20
+
+# The <Instruct> line in the judge prompt -- used only in `qwen3_score` mode (Qwen3-Reranker
+# convention). Ignored by the standard `rerank` API.
+rerank_instruction: "Given a web search query, retrieve relevant passages that answer the query"
+
+# Per-document character cap fed to the reranker (bounds prompt size / latency).
+rerank_max_doc_chars: 8000
+
+# HTTP timeout (seconds) for the reranker call. On timeout/error, recall falls back to the
+# original order -- reranking never breaks memory.
+rerank_timeout: 30

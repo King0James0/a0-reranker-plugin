@@ -1,0 +1,191 @@
+<html>
+<head>
+    <title>Reranker</title>
+    <script type="module">
+        import { store } from "/plugins/a0_reranker/webui/reranker-config-store.js";
+    </script>
+</head>
+
+<body>
+    <div x-data>
+        <template x-if="config">
+            <div>
+                <div class="section-title">Reranker</div>
+                <div class="section-description">
+                    Reranks the documents recalled from memory with a cross-encoder reranker
+                    (e.g. Qwen3-Reranker on vLLM) so the most relevant memories rise to the top
+                    before they enter the prompt. Point it at your own reranker endpoint below.
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Enabled</div>
+                        <div class="field-description">
+                            Master switch. When off, memory recall is unchanged (zero overhead).
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <label class="toggle">
+                            <input type="checkbox" x-model="config.rerank_enabled"
+                                x-init="if (config.rerank_enabled === undefined || config.rerank_enabled === null) config.rerank_enabled = true" />
+                            <span class="toggler"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Apply reranked order (live)</div>
+                        <div class="field-description">
+                            On = LIVE: the agent sees the reranked order. Off = SHADOW: the
+                            reranker is queried but recall order is left unchanged, so you can A/B
+                            and confirm your endpoint works before committing.
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <label class="toggle">
+                            <input type="checkbox" x-model="config.rerank_apply"
+                                x-init="if (config.rerank_apply === undefined || config.rerank_apply === null) config.rerank_apply = true" />
+                            <span class="toggler"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Reranker API</div>
+                        <div class="field-description">
+                            Which protocol your reranker server speaks. <b>Auto</b> probes it and
+                            picks the right one. <b>Standard rerank</b> &mdash; the server does the
+                            scoring (Cohere, Jina, Infinity, TEI, vLLM <code>/v1/rerank</code>); use
+                            this for most rerankers. <b>Client-templated /score</b> &mdash; for a raw
+                            scoring endpoint that doesn't apply the model's own prompt, so the plugin
+                            supplies it (e.g. a vLLM-served Qwen3-Reranker).
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <select x-model="config.rerank_api"
+                            x-init="if (config.rerank_api === undefined || config.rerank_api === null) config.rerank_api = 'auto'">
+                            <option value="auto">Auto-detect (recommended)</option>
+                            <option value="rerank">Standard rerank &mdash; server scores (Cohere / Jina / Infinity / TEI / vLLM)</option>
+                            <option value="qwen3_score">Client-templated /score (e.g. vLLM Qwen3-Reranker)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Reranker endpoint</div>
+                        <div class="field-description">
+                            Your reranker server's base URL (the plugin appends the API path).
+                            Required &mdash; leave blank and the plugin stays inert.
+                            Example: http://YOUR_HOST:8002
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <input type="text" placeholder="http://YOUR_HOST:8002"
+                            x-model="config.rerank_endpoint"
+                            x-init="if (config.rerank_endpoint === undefined || config.rerank_endpoint === null) config.rerank_endpoint = ''" />
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Model id</div>
+                        <div class="field-description">The served model id at that endpoint.</div>
+                    </div>
+                    <div class="field-control">
+                        <input type="text" x-model="config.rerank_model"
+                            x-init="if (config.rerank_model === undefined || config.rerank_model === null) config.rerank_model = 'a0-reranker'" />
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Candidate pool</div>
+                        <div class="field-description">
+                            How many top similarity-search candidates to rerank. Larger = more
+                            chance to rescue a relevant memory ranked low, at more latency.
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <input type="number" min="2" max="100" step="1"
+                            x-model.number="config.rerank_candidates"
+                            x-init="if (config.rerank_candidates === undefined || config.rerank_candidates === null) config.rerank_candidates = 20" />
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Instruct line</div>
+                        <div class="field-description">
+                            The &lt;Instruct&gt; line in the reranker judge prompt
+                            (Qwen3-Reranker convention).
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <input type="text" x-model="config.rerank_instruction"
+                            x-init="if (config.rerank_instruction === undefined || config.rerank_instruction === null) config.rerank_instruction = 'Given a web search query, retrieve relevant passages that answer the query'" />
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Max document characters</div>
+                        <div class="field-description">
+                            Per-document character cap fed to the reranker (bounds prompt size and
+                            latency).
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <input type="number" min="256" step="256"
+                            x-model.number="config.rerank_max_doc_chars"
+                            x-init="if (config.rerank_max_doc_chars === undefined || config.rerank_max_doc_chars === null) config.rerank_max_doc_chars = 8000" />
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Timeout (seconds)</div>
+                        <div class="field-description">
+                            HTTP timeout for the reranker call. On timeout/error, recall falls
+                            back to the original order &mdash; reranking never breaks memory.
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <input type="number" min="1" step="1"
+                            x-model.number="config.rerank_timeout"
+                            x-init="if (config.rerank_timeout === undefined || config.rerank_timeout === null) config.rerank_timeout = 30" />
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="field-label">
+                        <div class="field-title">Test connection</div>
+                        <div class="field-description">
+                            Probe the endpoint above with a sample query and confirm it reranks
+                            correctly (auto-detects which API it speaks). Tests the values shown
+                            here, so you can check before saving.
+                        </div>
+                    </div>
+                    <div class="field-control">
+                        <button type="button" class="btn btn-field"
+                            @click="$store.rerankerConfig.testConnection(config)"
+                            :disabled="$store.rerankerConfig.testing || !$store.rerankerConfig.canTest(config)">
+                            <span x-text="$store.rerankerConfig.testing ? 'Testing…' : 'Test connection'"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <template x-if="$store.rerankerConfig.result">
+                    <div class="section-description"
+                        :style="$store.rerankerConfig.result.success ? 'color:#3fb950' : 'color:#f85149'">
+                        <span x-text="($store.rerankerConfig.result.success ? '✓ ' : '✗ ') + $store.rerankerConfig.result.message"></span>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </div>
+</body>
+
+</html>

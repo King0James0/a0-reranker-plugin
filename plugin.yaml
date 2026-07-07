@@ -1,0 +1,8 @@
+name: a0_reranker
+title: Reranker
+description: Reranks the documents Agent Zero recalls from memory using a cross-encoder reranker (e.g. Qwen3-Reranker on vLLM), so the most relevant memories rise to the top before they enter the prompt. Wraps the memory similarity search and points at your own reranker endpoint. Shadow mode lets you A/B before it changes anything.
+version: 1.0.2
+settings_sections: ["agent"]
+per_project_config: true
+per_agent_config: false
+always_enabled: false
